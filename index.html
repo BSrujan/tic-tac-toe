@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tic tac toe</title>
+<meta name="claude:search" content="A tic tac toe game drawn like pencil marks on graph paper. Play noughts and crosses against a friend on the same device or against the computer at easy or unbeatable difficulty. Marks are sketched in by hand, the winning line is struck through in red pen, and a running tally keeps score.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Nunito:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful, school-desk, quick to pick up
+   IDEA: a game scribbled on a sheet of graph paper in a notebook
+   PICTURE: the hand-drawn board itself, marks sketched in pencil, win struck in red pen
+   COLOUR and TYPE: white graph paper, graphite ink, blue X, red pen accent; Gochi Hand + Nunito
+   LAYOUT: modest title, big board, tally and controls beneath; stacks on phones */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4f7fb,#0f1a2b);--paper:light-dark(#ffffff,#15243a);
+  --grid:light-dark(#d7e4f2,#223857);--ink:light-dark(#2b2f36,#e6ecf5);
+  --soft:light-dark(#69707c,#9aa8bc);--x:light-dark(#1f5fbf,#7fb2ff);
+  --o:light-dark(#2b2f36,#f1f4f9);--pen:light-dark(#d62d2d,#ff6a5c);
+  --margin:light-dark(#f2a7a7,#7a3a45);--shadow:light-dark(rgba(20,40,80,.14),rgba(0,0,0,.45))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px);display:flex;justify-content:center}
+.sheet{width:100%;max-width:560px;background:var(--paper);border-radius:6px;position:relative;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:24px 24px;box-shadow:0 1px 0 var(--grid),0 18px 40px -12px var(--shadow);
+  padding:22px clamp(16px,5vw,40px) 28px clamp(28px,7vw,56px)}
+.sheet::before{content:"";position:absolute;top:0;bottom:0;left:clamp(16px,4.5vw,36px);width:2px;background:var(--margin)}
+h1{font:400 clamp(34px,7vw,48px)/1.05 "Gochi Hand",cursive;margin:0 0 4px;text-wrap:balance}
+.status{font:400 24px/1.2 "Gochi Hand",cursive;margin:0 0 14px;min-height:29px;color:var(--soft)}
+.status b{font-weight:400;color:var(--ink)}
+.status .xc{color:var(--x)}.status .win{color:var(--pen)}
+.boardwrap{position:relative;width:100%;aspect-ratio:1;max-width:440px;margin:0 auto}
+.board{position:absolute;inset:0;display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr))}
+.lines,.strike{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.lines path{stroke:var(--ink);stroke-width:3.2;fill:none;stroke-linecap:round;opacity:.85}
+.cell{appearance:none;border:0;background:transparent;padding:14%;cursor:pointer;border-radius:10px;position:relative}
+.cell:hover:not(:disabled){background:color-mix(in srgb,var(--x) 7%,transparent)}
+.cell:focus-visible{outline:3px dashed var(--x);outline-offset:-8px}
+.cell:disabled{cursor:default}
+.cell svg{width:100%;height:100%;overflow:visible;display:block}
+.cell path{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:9}
+.mx path{stroke:var(--x)}.mo path{stroke:var(--o)}
+.draw path{stroke-dasharray:var(--l);stroke-dashoffset:var(--l);animation:ink .28s ease-out forwards}
+.draw path+path{animation-delay:.18s}
+.strike path{stroke:var(--pen);stroke-width:8;fill:none;stroke-linecap:round;opacity:.9}
+.strike.draw path{animation-duration:.45s}
+.dim{opacity:.35;transition:opacity .4s}
+@keyframes ink{to{stroke-dashoffset:0}}
+.tally{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:20px 0 16px;text-align:center}
+.tally div{padding:6px 4px;border-radius:8px}
+.tally .on{background:color-mix(in srgb,var(--x) 10%,transparent)}
+.tally span{display:block;font-size:13px;color:var(--soft);font-weight:700}
+.tally strong{font:400 34px/1.1 "Gochi Hand",cursive}
+.tally .tx strong{color:var(--x)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row+.row{margin-top:10px}
+.seg{display:inline-flex;border:2px solid var(--ink);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0}
+.seg button+button{border-left:2px solid var(--ink)}
+button.b{font:700 15px Nunito,sans-serif;min-height:44px;padding:0 14px;background:var(--paper);color:var(--ink);
+  border:2px solid var(--ink);border-radius:10px;cursor:pointer}
+button.b[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+button.b.main{background:var(--pen);border-color:var(--pen);color:#fff}
+button.b:disabled{opacity:.4;cursor:default}
+button.b:focus-visible{outline:3px solid var(--x);outline-offset:2px}
+.lbl{font-size:13px;font-weight:700;color:var(--soft);margin-right:2px}
+.grow{flex:1}
+.hint{font-size:13px;color:var(--soft);margin:14px 0 0}
+@media(max-width:600px){.sheet{padding-top:16px}.row .grow{display:none}.row{justify-content:flex-start}}
+@media(prefers-reduced-motion:reduce){.draw path{animation:none;stroke-dashoffset:0}}
+</style>
+</head>
+<body>
+<main class="band">
+  <section class="sheet" aria-label="Tic tac toe">
+    <h1>Tic tac toe</h1>
+    <p class="status" id="status" aria-live="polite"></p>
+    <div class="boardwrap">
+      <svg class="lines" viewBox="0 0 300 300" aria-hidden="true">
+        <path d="M101 8 C99 90 103 200 99 292"/><path d="M200 6 C202 110 198 190 201 294"/>
+        <path d="M8 100 C90 102 210 97 292 101"/><path d="M6 199 C120 197 190 203 294 200"/>
+      </svg>
+      <div class="board" id="board" role="grid" aria-label="Board"></div>
+      <svg class="strike" id="strike" viewBox="0 0 300 300" aria-hidden="true"></svg>
+    </div>
+    <div class="tally" id="tally"></div>
+    <div class="row">
+      <span class="lbl">Opponent</span>
+      <div class="seg" role="group" aria-label="Opponent">
+        <button class="b" id="m-2p" data-mode="2p">Friend</button>
+        <button class="b" id="m-easy" data-mode="easy">CPU easy</button>
+        <button class="b" id="m-hard" data-mode="hard">CPU hard</button>
+      </div>
+    </div>
+    <div class="row">
+      <button class="b main" id="again">New round</button>
+      <button class="b" id="undo">Undo</button>
+      <span class="grow"></span>
+      <button class="b" id="reset">Reset score</button>
+    </div>
+    <p class="hint">Tip: use keys 1–9 (laid out like a number pad) to play, U to undo, N for a new round. Players take turns going first.</p>
+  </section>
+</main>
+<script>
+{
+const LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const KEY='ttt-notebook-v1';
+let st={mode:'easy',score:{X:0,O:0,D:0},round:0};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.score)st=Object.assign(st,s)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+let board,hist,turn,over,result,cpuTimer,lastDrawn=-1;
+const $=id=>document.getElementById(id);
+const boardEl=$('board'),strikeEl=$('strike');
+
+const XS='<path d="M22 20 C40 40 60 62 80 82" style="--l:90"/><path d="M80 18 C60 40 42 60 20 80" style="--l:90"/>';
+const OS='<path d="M52 16 C28 14 16 34 18 52 C20 72 36 86 54 84 C74 82 86 64 84 46 C82 28 66 15 46 19" style="--l:230"/>';
+
+function winner(b){
+  for(const l of LINES){const[a,c,d]=l;if(b[a]&&b[a]===b[c]&&b[a]===b[d])return{p:b[a],line:l}}
+  return b.every(Boolean)?{p:'D'}:null;
+}
+function cpuMark(){return st.mode==='2p'?null:'O'}
+
+function newRound(advance){
+  clearTimeout(cpuTimer);
+  if(advance)st.round++;
+  board=Array(9).fill(null);hist=[];over=false;result=null;lastDrawn=-1;
+  turn=st.round%2===0?'X':'O';
+  save();render();maybeCpu();
+}
+function play(i){
+  if(over||board[i])return;
+  hist.push(i);board[i]=turn;lastDrawn=i;
+  result=winner(board);
+  if(result){over=true;st.score[result.p]++;save()}
+  else turn=turn==='X'?'O':'X';
+  render();maybeCpu();
+}
+function undo(){
+  if(!hist.length)return;
+  clearTimeout(cpuTimer);
+  if(over){st.score[result.p]--;save()}
+  const pops=(cpuMark()&&hist.length>1&&board[hist[hist.length-1]]===cpuMark())?2:1;
+  for(let k=0;k<pops&&hist.length;k++){const i=hist.pop();turn=board[i];board[i]=null}
+  over=false;result=null;lastDrawn=-1;render();maybeCpu();
+}
+function maybeCpu(){
+  if(over||turn!==cpuMark())return;
+  cpuTimer=setTimeout(()=>play(cpuMove()),420);
+}
+function minimax(b,p,me){
+  const w=winner(b);
+  if(w)return{s:w.p==='D'?0:(w.p===me?10:-10)};
+  let best=null;
+  for(let i=0;i<9;i++){if(b[i])continue;
+    b[i]=p;const r=minimax(b,p==='X'?'O':'X',me);b[i]=null;
+    const v={i,s:r.s>0?r.s-1:r.s<0?r.s+1:0}; // prefer quicker wins, slower losses
+    if(!best||(p===me?v.s>best.s:v.s<best.s))best=v}
+  return best;
+}
+function cpuMove(){
+  const free=board.map((v,i)=>v?null:i).filter(v=>v!==null);
+  const me=cpuMark(),them=me==='X'?'O':'X';
+  if(st.mode==='easy'){
+    // takes a win, blocks half the time, otherwise random
+    for(const p of [me,them]){for(const i of free){const b=board.slice();b[i]=p;
+      if(winner(b)&&winner(b).p===p&&(p===me||Math.random()<.5))return i}}
+    return free[Math.floor(Math.random()*free.length)];
+  }
+  if(free.length===9)return [0,2,4,6,8][Math.floor(Math.random()*5)];
+  return minimax(board.slice(),me,me).i;
+}
+
+function label(p){
+  if(st.mode==='2p')return p==='X'?'Player X':'Player O';
+  return p==='X'?'You':'Computer';
+}
+function render(){
+  boardEl.innerHTML=board.map((v,i)=>{
+    const win=result&&result.line&&result.line.includes(i);
+    const cls='cell'+(v?' m'+v.toLowerCase():'')+(v&&i===lastDrawn?' draw':'')+(over&&result.line&&!win?' dim':'');
+    const name=`Row ${Math.floor(i/3)+1}, column ${i%3+1}: ${v||'empty'}`;
+    return `<button class="${cls}" data-i="${i}" role="gridcell" aria-label="${name}" ${v||over||turn===cpuMark()?'disabled':''}>${v?`<svg viewBox="0 0 100 100">${v==='X'?XS:OS}</svg>`:''}</button>`;
+  }).join('');
+  if(result&&result.line){
+    const c=i=>[50+100*(i%3),50+100*Math.floor(i/3)];
+    const[a,b]=[c(result.line[0]),c(result.line[2])];
+    const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy),ux=dx/len,uy=dy/len,ext=34;
+    const x1=a[0]-ux*ext,y1=a[1]-uy*ext,x2=b[0]+ux*ext,y2=b[1]+uy*ext;
+    const L=Math.round(len+ext*2+4);
+    strikeEl.innerHTML=`<path d="M${x1} ${y1} Q${(x1+x2)/2+uy*6} ${(y1+y2)/2-ux*6} ${x2} ${y2}" style="--l:${L}"/>`;
+    strikeEl.classList.add('draw');
+  }else{strikeEl.innerHTML='';strikeEl.classList.remove('draw')}
+
+  const s=$('status');
+  if(result){
+    s.innerHTML=result.p==='D'?'<b>A draw.</b> Nobody wins this one.'
+      :`<b class="win">${label(result.p)} ${label(result.p)==='You'?'win':'wins'}!</b>`;
+  }else{
+    const who=label(turn);
+    s.innerHTML=turn===cpuMark()?'Computer is thinking…'
+      :`<b class="${turn==='X'?'xc':''}">${who==='You'?'Your':who+'’s'}</b> turn · playing ${turn}`;
+  }
+  const sc=st.score;
+  $('tally').innerHTML=[['X',label('X')+' (X)','tx'],['D','Draws',''],['O',label('O')+' (O)','to']]
+    .map(([k,n,c])=>`<div class="${c}${!over&&turn===k?' on':''}"><span>${n}</span><strong>${sc[k]}</strong></div>`).join('');
+  for(const m of ['2p','easy','hard'])$('m-'+m).setAttribute('aria-pressed',st.mode===m);
+  $('undo').disabled=!hist.length||turn===cpuMark()&&!over;
+}
+
+boardEl.addEventListener('click',e=>{const c=e.target.closest('.cell');if(c&&!c.disabled)play(+c.dataset.i)});
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{
+  if(st.mode===b.dataset.mode)return;
+  st.mode=b.dataset.mode;st.score={X:0,O:0,D:0};st.round=0;newRound(false)}));
+$('again').addEventListener('click',()=>newRound(true));
+$('undo').addEventListener('click',undo);
+$('reset').addEventListener('click',()=>{st.score={X:0,O:0,D:0};save();render()});
+const KP={'7':0,'8':1,'9':2,'4':3,'5':4,'6':5,'1':6,'2':7,'3':8};
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key in KP){const i=KP[e.key];if(!over&&turn!==cpuMark())play(i)}
+  else if(e.key==='u'||e.key==='U')undo();
+  else if(e.key==='n'||e.key==='N')newRound(true);
+});
+newRound(false);
+}
+</script>
+</body>
+</html>
